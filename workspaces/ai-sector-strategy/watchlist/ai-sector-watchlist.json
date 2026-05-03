@@ -1,0 +1,245 @@
+{
+  "last_updated": "2026-05-03",
+  "markets": {
+    "hk": {
+      "tracking": [
+        {
+          "symbol": "02513",
+          "name": "智谱",
+          "type": "LLM",
+          "category": "重仓首选",
+          "L2_score": 87,
+          "L3_score": 92,
+          "tier": "tier1",
+          "founder": 9,
+          "team": 9,
+          "has_revenue": true,
+          "scarcity": 100,
+          "narrative": 95,
+          "float_score": 85,
+          "cornerstone": 90,
+          "scarcity_label": "全球第一家LLM上市公司",
+          "max_position": 0.15,
+          "max_buy_price": null,
+          "entry_date": null,
+          "notes": ""
+        },
+        {
+          "symbol": "01810",
+          "name": "79智科技",
+          "type": "AI芯片",
+          "category": "跟涨仓位",
+          "L2_score": 84,
+          "L3_score": 91,
+          "tier": "tier1",
+          "founder": 9,
+          "team": 8,
+          "has_revenue": true,
+          "scarcity": 95,
+          "narrative": 90,
+          "float_score": 90,
+          "cornerstone": 90,
+          "scarcity_label": "全球AI光算力第一股+全球AI硅光芯片第一股",
+          "max_position": 0.10,
+          "max_buy_price": null,
+          "entry_date": null,
+          "notes": ""
+        },
+        {
+          "symbol": "00100",
+          "name": "MiniMax",
+          "type": "LLM",
+          "category": "观望",
+          "L2_score": 80,
+          "L3_score": 89,
+          "tier": "tier2",
+          "founder": 8,
+          "team": 8,
+          "has_revenue": true,
+          "scarcity": 80,
+          "narrative": 85,
+          "float_score": 95,
+          "cornerstone": 95,
+          "scarcity_label": "港股LLM第二股",
+          "max_position": 0.20,
+          "max_buy_price": null,
+          "entry_date": null,
+          "notes": ""
+        }
+      ],
+      "monitoring": [
+        {
+          "symbol": "000",
+          "name": "群核科技",
+          "type": "AI应用",
+          "L2_score": 73,
+          "L3_score": 68,
+          "tier": "tier3",
+          "category": "跟涨仓位",
+          "founder": 7,
+          "team": 7,
+          "has_revenue": true,
+          "scarcity": 75,
+          "narrative": 65,
+          "float_score": 70,
+          "cornerstone": 60,
+          "scarcity_label": "全球空间智能第一股+杭州六小龙第二股"
+        },
+        {
+          "symbol": "099",
+          "name": "天数智芯",
+          "type": "AI芯片",
+          "L2_score": 73,
+          "L3_score": 68,
+          "tier": "tier3",
+          "category": "跟涨仓位",
+          "founder": 7,
+          "team": 7,
+          "has_revenue": true,
+          "scarcity": 70,
+          "narrative": 75,
+          "float_score": 65,
+          "cornerstone": 60,
+          "scarcity_label": "港股GPU第二股"
+        }
+      ],
+      "exited": [
+        {
+          "symbol": "00020",
+          "name": "商汤",
+          "type": "AI平台",
+          "L2_score": 73,
+          "L3_score": 31,
+          "tier": "tier4",
+          "category": "不碰",
+          "reason": "L3过低，常年亏损，散户退出"
+        },
+        {
+          "symbol": "02670",
+          "name": "云迹科技",
+          "type": "机器人",
+          "L2_score": 66,
+          "L3_score": 31,
+          "tier": "tier4",
+          "category": "观望",
+          "reason": "L3过低，机器人商业化存疑"
+        }
+      ],
+      "ipo_pipeline": [
+        {
+          "company": "昆仑芯",
+          "status": "秘密递表",
+          "L2_pass": true,
+          "founder": 8,
+          "team": 8,
+          "has_revenue": true,
+          "scarcity": 85,
+          "narrative": 80,
+          "float_score": 70,
+          "cornerstone": 75,
+          "notes": "百度系+AI芯片出货6.9万片+10-20亿美元大型IPO"
+        },
+        {
+          "company": "阶跃星辰",
+          "status": "架构重组中，6月底前递表",
+          "L2_pass": true,
+          "founder": 9,
+          "team": 8,
+          "has_revenue": false,
+          "scarcity": 85,
+          "narrative": 90,
+          "float_score": 80,
+          "cornerstone": 75,
+          "notes": "姜大昕（前微软全球副总裁16年）+印奇加盟+目标估值100亿美元。⚠️无收入，L2不通过。"
+        },
+        {
+          "company": "月之暗面(Kimi)",
+          "status": "接触投行+Pre-IPO融资",
+          "L2_pass": true,
+          "founder": 9,
+          "team": 9,
+          "has_revenue": true,
+          "scarcity": 95,
+          "narrative": 95,
+          "float_score": 85,
+          "cornerstone": 85,
+          "notes": "杨植麟CMU博士+Cursor接入+Pre-IPO超7亿美元即将交割。最值得关注的标的。"
+        },
+        {
+          "company": "商米科技",
+          "status": "4/29挂牌",
+          "L2_pass": false,
+          "founder": 6,
+          "team": 7,
+          "has_revenue": true,
+          "scarcity": 35,
+          "narrative": 40,
+          "float_score": 50,
+          "cornerstone": 40,
+          "notes": "商业IoT非纯AI+同股不同权。L2刚过，但L3过低。"
+        },
+        {
+          "company": "银河通用",
+          "status": "前期筹备",
+          "L2_pass": false,
+          "founder": 7,
+          "team": 7,
+          "has_revenue": false,
+          "scarcity": 70,
+          "narrative": 75,
+          "float_score": 65,
+          "cornerstone": 70,
+          "notes": "人形机器人+具身智能，国家AI基金+中石化+中信投资。⚠️无收入。"
+        },
+        {
+          "company": "驭势科技",
+          "status": "通过聆讯",
+          "L2_pass": true,
+          "founder": 7,
+          "team": 7,
+          "has_revenue": true,
+          "scarcity": 55,
+          "narrative": 60,
+          "float_score": 60,
+          "cornerstone": 55,
+          "notes": "L4无人驾驶+中信保荐，收入3.28亿但亏损2.3亿"
+        }
+      ]
+    },
+    "us": {
+      "tracking": [],
+      "monitoring": [
+        {"symbol": "NVDA", "name": "NVIDIA", "type": "AI芯片", "tier": "tier1", "notes": "Mag7核心，AI算力垄断"},
+        {"symbol": "AVGO", "name": "Broadcom", "type": "AI芯片", "tier": "tier1", "notes": "AI网络芯片+VMware"},
+        {"symbol": "AMD", "name": "AMD", "type": "AI芯片", "tier": "tier2", "notes": "MI300追赶NVDA"},
+        {"symbol": "MRVL", "name": "Marvell", "type": "AI芯片", "tier": "tier2", "notes": "AI数据中心网络"},
+        {"symbol": "PLTR", "name": "Palantir", "type": "AI软件", "tier": "tier2", "notes": "AI商业+政府分析"},
+        {"symbol": "CRWD", "name": "CrowdStrike", "type": "AI安全", "tier": "tier2", "notes": "AI+网络安全"},
+        {"symbol": "SMCI", "name": "Super Micro", "type": "AI基础设施", "tier": "tier2", "notes": "AI服务器"},
+        {"symbol": "VRT", "name": "Vertiv", "type": "AI基础设施", "tier": "tier2", "notes": "AI数据中心电源+散热"},
+        {"symbol": "ANET", "name": "Arista", "type": "AI基础设施", "tier": "tier2", "notes": "AI数据中心网络交换机"}
+      ],
+      "exited": []
+    },
+    "a_share": {
+      "tracking": [],
+      "monitoring": [
+        {"symbol": "688256", "name": "寒武纪", "type": "AI芯片", "tier": "tier1", "notes": "科创板AI芯片龙头"},
+        {"symbol": "688041", "name": "海光信息", "type": "AI芯片", "tier": "tier1", "notes": "国产CPU+GPU"},
+        {"symbol": "688111", "name": "金山办公", "type": "AI应用", "tier": "tier2", "notes": "WPS+AI办公"},
+        {"symbol": "002230", "name": "科大讯飞", "type": "LLM", "tier": "tier2", "notes": "星火大模型"},
+        {"symbol": "688561", "name": "奇安信", "type": "AI安全", "tier": "tier3", "notes": "AI+网络安全"},
+        {"symbol": "300474", "name": "景嘉微", "type": "AI芯片", "tier": "tier3", "notes": "国产GPU"}
+      ],
+      "exited": []
+    }
+  },
+  "cross_market_allocation": {
+    "target_us": 0.45,
+    "target_hk": 0.30,
+    "target_a_share": 0.25,
+    "single_market_max": 0.50,
+    "single_stock_max": 0.20,
+    "min_cash": 0.10
+  }
+}
