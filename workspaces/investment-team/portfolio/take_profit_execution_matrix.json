@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-05-03T23:54:53.155652",
+  "rules": [
+    {
+      "ticker": "NVDA",
+      "target_allocation_pct": 15,
+      "fundamental_tp": "",
+      "sentiment_tp": "",
+      "tech_disruption_tp": "",
+      "trailing_stop": "单周涨20%后回撤8%"
+    }
+  ]
+}

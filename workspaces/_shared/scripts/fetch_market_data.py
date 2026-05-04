@@ -1,15 +1,18 @@
 """
-Market data fetcher for quant-trader + ai-sector-strategy agents.
+Market data fetcher for quant-trader + ai-sector-strategy + investment-team agents.
 Uses free APIs (Sina Finance + Eastmoney) via curl, no API key required.
 Usage:
   python3 workspaces/_shared/scripts/fetch_market_data.py index           # A-share indices
   python3 workspaces/_shared/scripts/fetch_market_data.py benchmark       # A-share benchmark
   python3 workspaces/_shared/scripts/fetch_market_data.py index_json      # A-share indices JSON
   python3 workspaces/_shared/scripts/fetch_market_data.py quote <code>    # A-share stock quote
+  python3 workspaces/_shared/scripts/fetch_market_data.py multi_quote <c1> <c2> ...  # batch A-share quotes
+  python3 workspaces/_shared/scripts/fetch_market_data.py fundamental <code>  # PE/PB/market cap
   python3 workspaces/_shared/scripts/fetch_market_data.py hk_index        # HK indices table
   python3 workspaces/_shared/scripts/fetch_market_data.py hk_benchmark    # HK benchmark data
   python3 workspaces/_shared/scripts/fetch_market_data.py hk_index_json   # HK indices JSON
   python3 workspaces/_shared/scripts/fetch_market_data.py hk_quote <code> # HK stock quote
+  python3 workspaces/_shared/scripts/fetch_market_data.py hk_multi_quote <c1> <c2> ...  # batch HK quotes
   python3 workspaces/_shared/scripts/fetch_market_data.py fund <code>     # single fund NAV
 """
 import json
@@ -238,6 +241,141 @@ def fetch_capital_flow(market="north"):
     }
 
 
+def fetch_multi_quote(stock_codes):
+    """Fetch multiple A-share stock quotes in a single batch call.
+    Returns dict keyed by stock code.
+    """
+    sina_codes = [_a_share_sina_code(c) for c in stock_codes]
+    code_list = ",".join(sina_codes)
+    url = f"https://hq.sinajs.cn/list={code_list}"
+    result = subprocess.run(
+        ["curl", "-s", "-H", "Referer: https://finance.sina.com.cn", url],
+        capture_output=True,
+        timeout=15,
+    )
+    raw = result.stdout.decode("gb2312", errors="replace")
+    results = {}
+    for line in raw.strip().split("\n"):
+        match = re.search(r'var hq_str_(\S+)="(.+)"', line)
+        if not match:
+            continue
+        code, values = match.group(1), match.group(2)
+        parts = values.split(",")
+        if len(parts) < 4:
+            continue
+        # Reverse-map sina code back to user code
+        user_code = None
+        for c in stock_codes:
+            if _a_share_sina_code(c) == code:
+                user_code = c
+                break
+        if user_code is None:
+            user_code = code
+        results[user_code] = {
+            "代码": user_code,
+            "名称": parts[0],
+            "当前": float(parts[1]) if parts[1] else None,
+            "涨跌额": float(parts[2]) if parts[2] else None,
+            "涨跌幅": f"{float(parts[3]):+.2f}%" if parts[3] else None,
+            "成交量": int(parts[4]) if len(parts) > 4 and parts[4] else None,
+            "成交额": int(parts[5]) if len(parts) > 5 and parts[5] else None,
+        }
+    return results
+
+
+def fetch_hk_multi_quote(stock_codes):
+    """Fetch multiple HK stock quotes in a single batch call.
+    Returns dict keyed by stock code (5-digit zero-padded).
+    """
+    sina_codes = [_hk_sina_code(c) for c in stock_codes]
+    code_list = ",".join(sina_codes)
+    url = f"https://hq.sinajs.cn/list={code_list}"
+    result = subprocess.run(
+        ["curl", "-s", "-H", "Referer: https://finance.sina.com.cn", url],
+        capture_output=True,
+        timeout=15,
+    )
+    raw = result.stdout.decode("gb2312", errors="replace")
+    results = {}
+    for line in raw.strip().split("\n"):
+        match = re.search(r'var hq_str_(\S+)="(.+)"', line)
+        if not match:
+            continue
+        code, values = match.group(1), match.group(2)
+        parts = values.split(",")
+        if len(parts) < 9:
+            continue
+        user_code = None
+        for c in stock_codes:
+            if _hk_sina_code(c) == code:
+                user_code = c.strip().zfill(5)
+                break
+        if user_code is None:
+            user_code = code.replace("rt_hk", "")
+        results[user_code] = {
+            "代码": user_code,
+            "英文名": parts[0],
+            "名称": parts[1],
+            "今开": float(parts[2]) if parts[2] else None,
+            "昨收": float(parts[3]) if parts[3] else None,
+            "当前": float(parts[6]) if parts[6] else None,
+            "涨跌额": float(parts[7]) if parts[7] else None,
+            "涨跌幅": f"{float(parts[8]):+.2f}%" if parts[8] else None,
+        }
+    return results
+
+
+def fetch_fundamental(stock_code):
+    """Fetch basic fundamental data (PE, PB, market cap) from Eastmoney.
+    Uses the same push2 API as capital flow.
+    Returns dict with PE/PB/market_cap or error indicator.
+    """
+    code = stock_code.strip()
+    # Determine market: SH (1) or SZ (0)
+    if code.startswith("688") or code.startswith("60") or code.startswith("8"):
+        secid = f"1.{code}"
+    elif code.startswith("00") or code.startswith("30"):
+        secid = f"0.{code}"
+    else:
+        secid = f"1.{code}"
+
+    url = (
+        f"https://push2.eastmoney.com/api/qt/stock/get?"
+        f"secid={secid}&fields=f43,f44,f45,f46,f47,f48,f170,f115,f116,f117,f162"
+    )
+    try:
+        result = subprocess.run(
+            ["curl", "-s", "-H", "User-Agent: Mozilla/5.0", "--max-time", "8", url],
+            capture_output=True, timeout=10,
+        )
+        raw = result.stdout.decode("utf-8", errors="replace")
+        if raw and raw.strip():
+            data = json.loads(raw)
+            d = data.get("data", {})
+            if d:
+                return {
+                    "代码": code,
+                    "名称": d.get("f58", ""),
+                    "当前": d.get("f43", None),
+                    "涨跌幅": f"{d.get('f170', 0):+.2f}%" if d.get("f170") is not None else None,
+                    "总市值": d.get("f116", None),  # 总市值(元)
+                    "流通市值": d.get("f117", None),  # 流通市值(元)
+                    "PE_TTM": d.get("f162", None),  # 市盈率(TTM)
+                    "PB": d.get("f167", None),  # 市净率
+                    "来源": "eastmoney_push2",
+                }
+    except Exception:
+        pass
+
+    return {
+        "代码": code,
+        "状态": "API不可达",
+        "来源": "unavailable",
+        "提示": "请手动查看东方财富个股页面",
+        "url": f"https://quote.eastmoney.com/concept/sh{code}.html",
+    }
+
+
 def fetch_fund_nav(fund_code):
     """Fetch single fund NAV from Eastmoney. Returns dict."""
     url = f"https://fundgz.1234567.com.cn/js/{fund_code}.js"
@@ -327,7 +465,19 @@ if __name__ == "__main__":
     elif sys.argv[1] == "southbound":
         result = fetch_capital_flow("south")
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "multi_quote" and len(sys.argv) >= 3:
+        codes = sys.argv[2:]
+        result = fetch_multi_quote(codes)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "hk_multi_quote" and len(sys.argv) >= 3:
+        codes = sys.argv[2:]
+        result = fetch_hk_multi_quote(codes)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "fundamental" and len(sys.argv) >= 3:
+        result = fetch_fundamental(sys.argv[2])
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print("Usage: fetch_market_data.py [index|benchmark|index_json|quote <code>|"
+              "multi_quote <c1> <c2> ...|fundamental <code>|"
               "hk_index|hk_benchmark|hk_index_json|hk_quote <code>|"
-              "northbound|southbound|fund <code>]")
+              "hk_multi_quote <c1> <c2> ...|northbound|southbound|fund <code>]")

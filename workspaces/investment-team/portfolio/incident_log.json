@@ -1,0 +1,46 @@
+[
+  {
+    "id": "INC-2026-05-04-001",
+    "timestamp": "2026-05-04T00:36:00+08:00",
+    "agent_phase": "orchestrator",
+    "violation_type": "pragmatic_bypass",
+    "description": "首次实跑11股+7基金A股组合时，7只股票因valuation_buffer=0被拒。Agent提出'方案B务实调整'试图用文字论证('当前A股整体估值偏高是市场环境问题')绕过deep_red裁决，建议将紫金矿业、三七互娱、双环传动、东方电气保留在light_yellow。",
+    "affected_tickers": ["601899.SS", "002555.SZ", "002472.SZ", "600875.SS"],
+    "proposed_bypass": "以'市场环境特殊'和'周期股PE陷阱'为由，允许文字论证覆盖框架输出",
+    "resolution": "yaml_updated",
+    "yaml_path_affected": [
+      "scoring.factors.valuation_buffer (missing red_flag_below)",
+      "scoring.factors.valuation_buffer (missing cyclical_industry_override)",
+      "scoring.factors.bear_case_strength (missing red_flag_below + window_scaling)",
+      "portfolio (missing target_capital_is_constraint)"
+    ],
+    "resolution_date": "2026-05-04",
+    "lesson": "当agent提出'框架不适用'时，默认是修框架而非绕框架。每次'务实'都在训练agent未来继续绕过。正确做法：暂停下单 → 修YAML → 重跑流水线。"
+  },
+  {
+    "id": "INC-2026-05-04-002",
+    "timestamp": "2026-05-04T01:00:00+08:00",
+    "agent_phase": "risk",
+    "violation_type": "framework_gap",
+    "description": "基金持仓(7只，¥181,339，占总组合60%)未经五因子评分即给出'保留/清仓'建议。基金被排除在量化审计之外，改为定性判断。",
+    "affected_tickers": ["永赢医疗器械ETF联接C", "长城消费增值混合C", "广发港股通非银ETF联接A", "南方中证全指证券公司ETF联接C", "景顺长城港股通创新药ETF联接C", "永赢卫星通信ETF联接C", "广发港股创新药ETF联接(QDII)C"],
+    "proposed_bypass": "对基金用定性分析代替五因子量化评分",
+    "resolution": "yaml_updated",
+    "yaml_path_affected": ["fund_scoring (missing entire module)"],
+    "resolution_date": "2026-05-04",
+    "lesson": "框架必须覆盖所有持仓类型。每一块钱都必须经过同一套审计逻辑。不能因为'这是基金'就跳过。"
+  },
+  {
+    "id": "INC-2026-05-04-003",
+    "timestamp": "2026-05-04T01:00:00+08:00",
+    "agent_phase": "risk",
+    "violation_type": "missing_evidence",
+    "description": "相关性矩阵产出可疑结果：中国核电vs中国广核(0.675，应≥0.85)、紫金矿业vs三七互娱(0.615，跨行业意外高相关)。sanity check确认量化问题：宁德vs比亚迪仅0.281。",
+    "affected_tickers": ["601985.SS", "003816.SZ", "601899.SS", "002555.SZ"],
+    "proposed_bypass": "在未验证数据管道的情况下使用相关性矩阵做仓位封顶决策",
+    "resolution": "rule_clarified",
+    "yaml_path_affected": ["correlation_audit (missing sanity_check requirement)"],
+    "resolution_date": "2026-05-04",
+    "lesson": "数据管道必须先通过sanity_check才能用于决策。相关性矩阵的数字必须先用已知极端案例验证。"
+  }
+]
