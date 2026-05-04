@@ -1,0 +1,370 @@
+# ============================================================
+# 投资组合审计框架 V2.0
+# 适用：3 月 / 12 月 / 36 月窗口的跨市场组合（A 股 / 港股 / 美股）
+# 集成：Strategy / Adversary / Risk / Execution 四 agent 协作
+# 设计原则：参数化、可证伪、单项不可被总分掩盖
+# ============================================================
+
+version: "2.1"
+last_updated: "2026-05-04"
+
+portfolio:
+  base_currency: CNY
+  total_capital: 300000
+  reserve_cash_min_pct: 0.10
+  active_window_months: 3        # 当前默认窗口；切换至 12/36 时所有上限自动联动
+
+  # V2.1: 目标仓位是审计输出的副作用，不是优化目标
+  target_capital_is_constraint: false
+  acceptable_underdeployment: true
+  underdeployment_rationale: "现金过多是合法审计输出，不是需要'填满'的缺陷"
+  override_to_meet_target: forbidden
+  override_note: "禁止为凑齐目标仓位而放松五因子标准或绕过红牌否决"
+
+# ------------------------------------------------------------
+# 模块 1：相关性审计（替代二元逻辑排他性）
+# ------------------------------------------------------------
+correlation_audit:
+  rolling_window_days: 60
+  data_source: daily_log_returns
+
+  bands:
+    - {min: 0.85, action: merge_or_choose, note: "同卵双胞胎，必须二选一"}
+    - {min: 0.70, action: cap_combined,    note: "总仓位封顶 15%"}
+    - {min: 0.00, action: independent,     note: "视为独立表达"}
+
+  combined_position_caps:
+    band_0_70_to_0_85_total_pct: 0.15
+
+  independence_exemptions:
+    # 即使相关性高，满足任一条件可豁免合并
+    - cross_market_arbitrage      # 跨 AH 价差套利
+    - independent_catalyst        # 各自有独立的 3 月催化剂
+    - active_manager_alpha        # 主动管理基金的经理人 alpha 显著
+
+  recompute_cadence: monthly
+
+# ------------------------------------------------------------
+# 模块 2：仓位参数化（替代市值阈值）
+# ------------------------------------------------------------
+position_sizing:
+  min_meaningful_pct: 0.05        # 单标的最小有效仓位（30w 组合 → 1.5w）
+
+  by_window:
+    months_3:
+      max_holdings: 12
+      max_single_pct: 0.12
+      rationale: "短窗口任何单一逻辑缺乏样本展开"
+    months_12:
+      max_holdings: 8
+      max_single_pct: 0.20
+      rationale: "12 月覆盖 2-3 个完整财报周期"
+    months_36:
+      max_holdings: 5
+      max_single_pct: 0.35
+      rationale: "长窗口允许深度集中以获取复利"
+
+  enforcement_rules:
+    on_below_min: promote_to_min_or_remove   # 加到 5% 或清空，不允许"碎片"
+    on_above_max: trim_to_cap
+
+# ------------------------------------------------------------
+# 模块 3：五因子评分（替代黑箱 Audit Score）
+# ------------------------------------------------------------
+scoring:
+  scale_per_factor: 20
+  total_max: 100
+
+  factors:
+
+    logic_purity:
+      description: "主营业务对净利润的贡献占比"
+      data_source: "最新年报/季报分部利润"
+      rubric:
+        - {profit_share_min: 0.60, score: 20}
+        - {profit_share_min: 0.40, score: 15}
+        - {profit_share_min: 0.20, score: 10}
+        - {profit_share_min: 0.10, score: 5}
+        - {profit_share_min: 0.00, score: 0}
+      red_flag_below: 5
+
+    catalyst_certainty:
+      description: "3 月内事件触发概率 × 影响幅度"
+      formula: "P(发生) ∈ [0,1] × 影响因子 ∈ [1,5]"
+      data_source: "财报日历 / 行业会议 / 政策窗口"
+      rubric:
+        - {prob_x_impact_min: 4.0, score: 20}
+        - {prob_x_impact_min: 3.0, score: 15}
+        - {prob_x_impact_min: 2.0, score: 10}
+        - {prob_x_impact_min: 1.0, score: 5}
+        - {prob_x_impact_min: 0.0, score: 0}
+      red_flag_below: 5
+
+    valuation_buffer:
+      description: "当前估值在 5 年历史分位数中的位置（越低越好）"
+      data_source: "PE / PB / EV-EBITDA 5 年分位"
+      rubric:
+        - {percentile_max: 0.20, score: 20}
+        - {percentile_max: 0.40, score: 15}
+        - {percentile_max: 0.60, score: 10}
+        - {percentile_max: 0.80, score: 5}
+        - {percentile_max: 1.00, score: 0}
+      red_flag_below: 5
+
+      cyclical_industry_override:
+        description: "强周期行业不使用 PE 分位数（盈利低谷 PE 虚高，盈利顶峰 PE 虚低）"
+        applies_to_industries: ["mining", "gold", "energy", "chemicals", "agriculture", "farm_products", "steel", "shipping", "semiconductor_memory"]
+        alternative_metric: "PB_percentile_50pct_plus_commodity_price_percentile_50pct"
+        pb_rubric:
+          - {percentile_max: 0.20, score: 20}
+          - {percentile_max: 0.40, score: 15}
+          - {percentile_max: 0.60, score: 10}
+          - {percentile_max: 0.80, score: 5}
+          - {percentile_max: 1.00, score: 0}
+        commodity_mapping:
+          mining_gold: "Comex黄金 5 年分位"
+          energy: "布伦特原油 5 年分位"
+          chemicals: "MDI/乙烯 5 年分位"
+          agriculture_farm_products: "生猪/玉米 5 年分位"
+          steel: "螺纹钢 5 年分位"
+          default: "行业核心商品价格 5 年分位"
+        blending_formula: "VB_cyclical = round((PB_score + commodity_score) / 2)"
+        rationale: "周期股 PE 在周期底部高、顶部低，与估值方向相反。PB + 商品价格分位是最小改动修复。"
+
+    liquidity:
+      description: "目标仓位对 20 日均成交额的冲击"
+      formula: "目标仓位金额 / 20 日均成交额"
+      rubric:
+        - {impact_max: 0.005, score: 20}
+        - {impact_max: 0.010, score: 15}
+        - {impact_max: 0.020, score: 10}
+        - {impact_max: 0.050, score: 5}
+        - {impact_max: 1.000, score: 0}
+      red_flag_below: 5
+
+    bear_case_strength:
+      description: "最强 bear case 的可证伪性，评分随窗口缩放"
+      window_scaling:
+        months_3:
+          shift_tiers: 0
+          rationale: "3 月窗口以 90 天证伪为黄金标准"
+        months_12:
+          shift_tiers: 1
+          rationale: "12 月窗口允许更长证伪周期，每级放宽一档"
+        months_36:
+          shift_tiers: 2
+          rationale: "36 月窗口重逻辑纯度与长期结构"
+      rubric:
+        - {label: "3 月内有可观测证伪点", score: 20}
+        - {label: "6 月内可证伪",         score: 15}
+        - {label: "12 月内可证伪",        score: 10}
+        - {label: "需更长时间才能证伪",   score: 5}
+        - {label: "无法被证伪",           score: 0}
+      red_flag_below: 5
+      # BC=0（无法被证伪）→ 红牌否决；窗口越长 score 越低（shift_tiers 降级）
+
+  red_flag_policy: |
+    任一因子触达 red_flag_below → 一票否决，无论总分多少都不进仓位。
+    总分 80 不能掩盖单项 0 分。
+
+  decision_bands:
+    deep_green:
+      total_min: 80
+      all_factors_min: 10
+      action: "核心锚点，按窗口上限集中"
+    light_yellow:
+      total_min: 65
+      total_max: 79
+      all_factors_min: 5
+      action: "博弈期权，仓位减半"
+    deep_red:
+      total_max: 64
+      action: "出局，禁止建仓"
+
+# ------------------------------------------------------------
+# 模块 4：催化剂三联条款
+# ------------------------------------------------------------
+catalyst_protocol:
+  required_fields:
+    - catalyst_name
+    - target_holding
+    - trigger:
+        - observable_metric
+        - threshold
+        - source
+    - falsification:
+        - observable_metric
+        - threshold
+        - source
+    - time_window_days
+    - response:
+        - on_trigger
+        - on_falsify
+        - on_timeout
+
+  enforcement:
+    holding_without_catalyst: forced_red   # 没催化剂条款的持仓自动判深红
+
+  example:
+    catalyst_name: "ASCO 2026 创新药数据披露"
+    target_holding: "广发创新药基金"
+    trigger:
+      observable_metric: "重点 pipeline 中位数 OS 改善"
+      threshold: ">= 6 个月"
+      source: "ASCO 官方 abstract"
+    falsification:
+      observable_metric: "中位数 OS 改善 或 数据延迟"
+      threshold: "< 3 个月 OR 延迟 > 4 周"
+      source: "ASCO / 公司公告"
+    time_window_days: 90
+    response:
+      on_trigger: "+25% 仓位（不超过窗口封顶）"
+      on_falsify: "-50% 仓位"
+      on_timeout: "强制重新评分"
+
+# ------------------------------------------------------------
+# 模块 5：基金评分（替代跳过审计）
+# ------------------------------------------------------------
+fund_scoring:
+  description: "基金持仓的五因子量化适应方案，确保基金不逃过审计"
+  applies_to: ["公募基金", "ETF", "LOF", "场外联接基金"]
+
+  logic_purity:
+    description: "基金投资方向的行业集中度"
+    data_source: "基金半年报/年报前10大持仓的行业分类"
+    rubric:
+      - {primary_sector_concentration_min: 0.60, score: 20}
+      - {primary_sector_concentration_min: 0.40, score: 15}
+      - {primary_sector_concentration_min: 0.20, score: 10}
+      - {primary_sector_concentration_min: 0.10, score: 5}
+      - {primary_sector_concentration_min: 0.00, score: 0}
+    red_flag_below: 5
+
+  catalyst_certainty:
+    description: "基金前5大持仓有明确催化剂的比例"
+    data_source: "前5持仓的催化剂条款状态"
+    rubric_adaptation: "前5持仓中 ≥3 只有完整催化剂条款 → 20；2只 → 15；1只 → 10；0只 → 5"
+
+  valuation_buffer:
+    description: "基金前10大持仓的加权PE分位数"
+    data_source: "前10持仓各自PE分位数 × 持仓权重加权平均"
+    rubric:
+      - {weighted_percentile_max: 0.20, score: 20}
+      - {weighted_percentile_max: 0.40, score: 15}
+      - {weighted_percentile_max: 0.60, score: 10}
+      - {weighted_percentile_max: 0.80, score: 5}
+      - {weighted_percentile_max: 1.00, score: 0}
+    red_flag_below: 5
+
+  liquidity:
+    description: "基金份额的流动性（赎回或场内卖出）"
+    data_source: "LOF/ETF 用场内 20 日均成交额；场外公募用 T+N 赎回规则"
+    rubric:
+      - {impact_max: 0.005, score: 20}
+      - {impact_max: 0.010, score: 15}
+      - {impact_max: 0.020, score: 10}
+      - {impact_max: 0.050, score: 5}
+      - {impact_max: 1.000, score: 0}
+    red_flag_below: 5
+
+  bear_case_strength:
+    description: "基金经理风格漂移 + 持仓集中度 + 跟踪误差"
+    rubric_adaptation: "与持股共用评分表，基于基金特有风险因子调整"
+
+  holdings_overlap_check:
+    description: "基金前10持仓与直接持股的重叠检测"
+    overlap_threshold: 0.30
+    action_on_overlap: "重叠 > 30% → 合并相关性审计，总仓位封顶 15%"
+
+  manager_alpha:
+    description: "基金经理主动管理 alpha 的定量评估"
+    data_source: "过去 3 年相对基准的超额收益年化夏普比率"
+    rubric:
+      - {sharpe_min: 1.0, action: "显著 alpha → independence_exemptions 可用"}
+      - {sharpe_min: 0.5, action: "边际 alpha → 正常评分"}
+      - {sharpe_min: 0.0, action: "无 alpha → 估值因子降 1 级"}
+
+# ------------------------------------------------------------
+# 模块 6：审计周期（原模块 5）
+# ------------------------------------------------------------
+audit_cadence:
+  full_rescore: monthly_first_trading_day
+  catalyst_status_check: weekly_monday
+  correlation_recompute: monthly
+  red_flag_scan: daily
+  concentration_check: after_each_trade
+
+# ------------------------------------------------------------
+# 模块 7：Agent 协作流水线（声明式）（原模块 6）
+# ------------------------------------------------------------
+agent_pipeline:
+  order: [strategy, adversary, risk, execution]
+
+  strategy:
+    inputs: [macro_context, sector_view, fundamentals]
+    outputs: [candidate_holdings_with_self_score, proposed_catalyst_clauses]
+    constraints:
+      - "每个候选必须含完整催化剂条款"
+      - "五因子必须独立打分，不允许总分倒推"
+      - "候选数量 ≤ position_sizing.by_window[active_window].max_holdings"
+
+  adversary:
+    inputs: [strategy.candidate_holdings]
+    outputs: [bear_cases, independent_five_factor_score, falsification_points]
+    constraints:
+      - "禁止参考 strategy 的打分（在打分阶段）"
+      - "证伪点必须 90 天内可观测"
+      - "若与 strategy 任一因子分差 > 5 → 标记 requires_risk_arbitration"
+
+  risk:
+    inputs: [strategy.outputs, adversary.outputs]
+    outputs: [correlation_matrix, approved_holdings, rejected_holdings]
+    decision_logic:
+      step_1: "红牌扫描：任一方任一因子 < red_flag_below → reject"
+      step_2: "仲裁分差：requires_risk_arbitration 时取最低分（保守原则）"
+      step_3: "合并打分：剩余候选每因子取双方平均，应用 decision_bands"
+      step_4: "相关性审计：≥0.85 合并；0.70-0.85 总仓位封顶 15%"
+      step_5: "集中度检查：按 active_window 修剪 max_holdings 与 max_single_pct"
+      step_6: "流动性聚合：组合层单日成交需求总和 < 总组合 × 50%"
+
+  execution:
+    inputs: [risk.approved_holdings]
+    outputs: [order_plan_with_entry_schedule_and_stops]
+    constraints:
+      - "单日成交 ≤ 个股 20 日均成交额 × 5%"
+      - "止损必须链接至少一个 falsification_point ID"
+      - "take_profit 应链接至少一个 trigger_condition ID"
+      - "现金留存 ≥ portfolio.reserve_cash_min_pct"
+      - "拒绝执行未携带 risk 批准 ID 的订单"
+
+# ------------------------------------------------------------
+# 模块 8：事件日志（V2.1 新增）
+# ------------------------------------------------------------
+incident_log:
+  description: "框架违规与解决方案的结构化记录。每次发现 '务实绕过' 或框架缺陷时必须追加条目。"
+  storage: "workspaces/investment-team/portfolio/incident_log.json"
+  schema:
+    id: "INC-YYYY-MM-DD-NNN"
+    timestamp: "ISO 8601"
+    agent_phase: "strategy | adversary | risk | execution"
+    violation_type: "red_flag_override | band_bypass | score_override | missing_evidence | pragmatic_bypass | framework_gap"
+    description: "发生了什么"
+    affected_tickers: ["ticker_or_fund_code"]
+    proposed_bypass: "agent 提出的违规操作"
+    resolution: "framework_fixed | yaml_updated | rule_clarified | bypass_rejected"
+    yaml_path_affected: "违反了哪条 YAML 规则"
+    resolution_date: "YYYY-MM-DD"
+    lesson: "提炼的可跨项目复用原则"
+
+  entries:
+    - id: "INC-2026-05-04-001"
+      timestamp: "2026-05-04T00:36:00+08:00"
+      agent_phase: "orchestrator"
+      violation_type: "pragmatic_bypass"
+      description: "首次实跑11股+7基金组合时，7只股票因valuation_buffer=0被拒，agent提出'方案B务实调整'试图用文字论证绕过deep_red裁决"
+      affected_tickers: ["601899.SS", "002555.SZ", "002472.SZ", "600875.SS"]
+      proposed_bypass: "以'当前A股整体估值偏高是市场环境问题'为由，建议将估值被拒标的保留在light_yellow"
+      resolution: "yaml_updated"
+      yaml_path_affected: "scoring.factors.valuation_buffer (missing red_flag_below + missing cyclical_override)"
+      resolution_date: "2026-05-04"
+      lesson: "当agent提出'框架不适用'时，默认是修框架而非绕框架。估值因子需要红牌阈值 + 周期股分支。"

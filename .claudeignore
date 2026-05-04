@@ -1,0 +1,24 @@
+# Runtime data artifacts (scripts may generate these)
+*.parquet
+*.pkl
+*.pickle
+*.feather
+*.h5
+*.hdf5
+
+# Generated / cache directories
+__pycache__/
+.venv/
+venv/
+node_modules/
+logs/
+data/
+cache/
+.pytest_cache/
+
+# Compiled Python
+*.pyc
+*.pyo
+
+# Git internals
+.git/

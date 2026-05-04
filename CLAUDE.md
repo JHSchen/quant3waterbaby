@@ -1,104 +1,139 @@
 # CLAUDE.md
 
-## 项目概述
+## 项目
 
-多 Agent 工作空间，核心用途：量化投资监控复盘、复杂日常任务处理、物理科研与学习。工作方式：主 agent 协调调度，子 agent 各自负责独立功能域。
+多 Agent 量化投资工作空间。主 agent 协调调度，子 agent 各自负责独立功能域。
 
-## 目录结构
+## 工作空间分区（Tier 1 — 每次会话必知）
 
-```
-waterbaby_cc/
-├── .gitignore              # 保护敏感文件（.env 等）
-├── CLAUDE.md               # 主 agent 指令（本文件）
-├── .claude/                # 【主 agent 专属】不与子 agent 数据混用
-│   ├── settings.json        # 项目级权限与配置
-│   ├── settings.local.json  # 本地敏感配置（不入版本控制）
-│   ├── agents/              # 子 agent 定义（元文件，主 agent 管理）
-│   │   ├── quant-trader.md
-│   │   ├── ai-sector-strategy.md
-│   │   └── review-ask-agent.md
-│   ├── skills/              # 主 agent skills（如 agent-improve）
-│   ├── methodology/         # 方法论文库（主 agent 沉淀）
-│   └── memory/              # 持久化记忆（自动生成）
-└── workspaces/             # 【子 agent 专属】完全独立于 .claude/
-    ├── _shared/scripts/     # 共享脚本（多 agent 共用）
-    ├── quant-trader/        # quant-trader 工作区
-    ├── ai-sector-strategy/  # ai-sector-strategy 工作区
-    ├── review-ask-agent/    # review-ask-agent 工作区
-    ├── daily-task/          # 日常任务工作区（待创建）
-    └── physics-research/    # 物理科研工作区（待创建）
-```
+- `.claude/` — 主 agent 专属（配置、agent 定义、方法论、skills、memory）
+- `workspaces/` — 子 agent 专属，一 agent 一目录，物理隔离
+- `workspaces/_shared/scripts/` — 跨 agent 共享脚本
 
-## 子 Agent 约定
+## Agent 速查
 
-### 创建新 agent 的规范
+| Agent | 文件 | 方向 |
+|-------|------|------|
+| quant-trader | .claude/agents/quant-trader.md | 向后看：复盘归因 alpha/纪律/运气 |
+| ai-sector-strategy | .claude/agents/ai-sector-strategy.md | 向前看：跨市场 AI 赛道机会识别评分 |
+| investment-team | .claude/agents/investment-team.md | 转化：五因子评分 + 四角色辩论 → 交易协议 |
+| review-ask-agent | .claude/agents/review-ask-agent.md | 向内看：反射认知偏差，逼用户诚实 |
 
-1. 在 `.claude/agents/<name>.md` 创建 agent 文件
-2. Agent 文件必须包含：专属角色定义、可调用的工具范围、输出格式要求
-3. 每个 agent 独立工作，通过主 agent 协调
-4. Agent 名称用 kebab-case，文件名与用途一致
+## 任务路由（Tier 2 — 任务相关时才读）
 
-### 当前 agent 规划
+- 复盘交易 / 策略归因 → quant-trader，数据：fetch_market_data.py
+- AI 赛道扫描 / 入场离场 → ai-sector-strategy，标的池：ai-sector-watchlist.json
+- 持仓审计 / 交易协议 → investment-team，配置：audit_framework_v2.yaml，脚本：portfolio_monitor.py
+- 持仓诊断 / 认知质询 → review-ask-agent（不直接读数据，委托 quant-trader）
+- 创建/修改 agent → 先查 .claude/methodology/INDEX.md
+- Agent 自我改进 → .claude/skills/agent-improve.md
 
-| Agent | 文件 | 用途 | 状态 |
-|-------|------|------|------|
-| quant-trader | `.claude/agents/quant-trader.md` | 量化策略监控、复盘分析、信号跟踪 | 已创建 |
-| ai-sector-strategy | `.claude/agents/ai-sector-strategy.md` | 跨市场 AI 赛道策略，入场/离场决策 | 已创建 |
-| review-ask-agent | `.claude/agents/review-ask-agent.md` | 持仓诊断顾问，反射式质询，逼用户对自己诚实 | 已创建 |
-| daily-task | `.claude/agents/daily-task.md` | 复杂多步骤日常任务拆解与执行 | 待创建 |
-| physics-research | `.claude/agents/physics-research.md` | 物理问题推导、文献理解、学习计划 | 待创建 |
+## 排错入口（Tier 3 — 遇到具体问题时再查）
 
-## Karpathy Skills（精简版）
+- 框架违规记录 → workspaces/investment-team/portfolio/incident_log.json
+- 已知失败模式 / 设计原则 → .claude/methodology/INDEX.md（按标签检索）
+- 创建新 agent 防踩坑 → .claude/methodology/agent-design/ (001-008)
 
-### 1. Think Before Coding
+## 核心约束
 
-- 先陈述假设，不确定就问
-- 多种解释时列出来，不要默默选一个
-- 有更简单的方案就说出来
+- Karpathy 四原则：Think Before Coding / Simplicity First / Surgical Changes / Goal-Driven Execution
+- Agent 工作空间物理隔离，共享脚本显式标注
+- 方法论入库标准：可跨 agent 复用 + 含清晰反例才入库
 
-### 2. Simplicity First
+## 会话行为约束
 
-- 只写被要求的功能，不加额外特性
-- 不为单次使用写抽象层
-- 不要为不可能的场景加错误处理
-- 能缩到 50 行就不要 200 行
+以下规则不影响推理深度，只约束与文件和用户的 IO 模式。
 
-### 3. Surgical Changes
+### 读取
+- 任务要求才读，不为"完整理解"遍历相邻文件
+- 探索类任务派给 subagent，不在主会话爬目录
+- 不知道文件位置直接问，不盲目遍历
 
-- 只改你该改的，不顺手"优化"相邻代码
-- 不重构没坏的东西
-- 匹配已有代码风格
-- 你的改动造成的孤儿引用要清理，但不要删预先就存在的死代码
+### 写出
+- 改文件用 diff，不重写整文件
+- 不在响应里复述刚改的代码（用户能看 diff）
+- 默认不写"让我解释一下"，直接做，问再答
+- 不主动加测试、加文档、改无关代码
 
-### 4. Goal-Driven Execution
+### 推理
+- 复杂决策、架构选择、规则冲突 → 大胆用 thinking，不省
+- 简单读改写 → 直接动手，不长篇规划
 
-- 把任务转化为可验证的目标
-- 多步骤任务先说计划再执行
-- 强的成功标准让你能独立闭环，弱的标准会让你反复来问
+### 上下文卫生
+- 完成离散子任务后，提示 /compact 并指定保留什么
+- 切换无关话题时，提示 /clear
+- 发现重读已读过的文件 → 主动报告（上下文丢失信号）
 
----
+违反请在下一轮自纠。
 
-**这些准则有效的标志：** diff 中没有不必要的改动，更少因过度设计而重写，提问在实现之前而非犯错之后。
+## 会话 checkpoint
 
-## Agent 自我改进（agent-improve skill）
+### 三个主动触发时点
 
-每次子 agent 完善后，必须把改进过程沉淀到方法论文库，形成自举循环。
+- **完成一个离散任务后** → 给出保留指令，建议 `/compact`
+  - 例：做完一次复盘、修完一个 bug、完成一次审计流水线
+- **切换不相关话题时** → 建议 `/clear`
+  - 例：从"复盘交易"切到"物理科研"、从"AI 赛道分析"切到"日常任务"
+- **做重要决策后** → 落盘到 `.claude/decisions/YYYY-MM-DD.md`
+  - 例：修改评分框架、创建/废弃 agent、变更策略参数
+  - 格式：日期 + 决策 + 理由 + 拒绝过的替代方案
+  - 范式参考：`workspaces/investment-team/portfolio/incident_log.json`
 
-### 改进循环
+### /compact 保留指令
 
-```
-发现缺口 → 分析根因 → 升级 agent 定义 → 记录方法论 → 验证
-```
+完成子任务后按此模板输出：
 
-### 规则
+准备 /compact。保留：
+1. 当前文件路径与函数
+2. 已做决策，尤其是负向决策（决定不做 X）
+3. 我拒绝过的方案与理由（避免压缩后重复提议）
+4. 未执行的验证命令
+5. Tier 1 文件地图
 
-- **新建 agent 前**：查看 `.claude/methodology/INDEX.md`，检查是否有相关方法论
-- **大改 agent 前**：搜索 INDEX 中相关标签
-- **每次改进后**：在 `.claude/methodology/` 下创建方法论记录，遵循 `templates/METHOD.md` 模板
-- **入库标准**：只有提炼出**可跨 agent 复用的原则**且**有清晰反例**时才入库；typo 或格式调整不用入库
+丢弃：探索过程、已落盘的代码。
 
-### 相关文件
+### 监测
 
-- Skill 定义：`.claude/skills/agent-improve.md`
-- 方法论文库：`.claude/methodology/`
-- 模板：`.claude/methodology/templates/METHOD.md`
+每周末跑 `/cost` 和 `/context`，记录：
+- input/output 比 — 健康 5:1~15:1；>50:1 上下文过量；<3:1 输出冗余
+- history 占比 — >50% 应立即 compact 或 clear
+- CLAUDE.md 大小 — 目标 < 2k
+
+第 1 周记基线，第 4 周末对比。
+
+## 推理预算定向投放
+
+不是所有任务都要长 thinking，也不是都要短 thinking——按任务级别差异化投放。
+
+### 任务分级（L1-L4）
+
+| 级别 | 任务类型 | 推理深度 | 例子 |
+|------|---------|---------|------|
+| L1 | 机械操作 | 短 | 改一行代码、加 type hint、跑测试 |
+| L2 | 局部决策 | 中 | 选数据结构、写一个新函数 |
+| L3 | 架构决策 | 长 | 加新 agent、改 schema、规则冲突取舍 |
+| L4 | 元层面 | 最长 | 框架自我修订、规则与现实冲突 |
+
+用户可以在 prompt 中标注级别（如 "L1: 把 risk.py line 42 的 0.85 改成 0.80"），标注后严格按级别分配推理。
+
+### 以下情况主动用更多 thinking（不要省）
+
+- 用户方案与代码/数据矛盾
+- 多规则同时适用，需要排序
+- 无明显正确答案，需要权衡 tradeoff
+- 架构决策——问"该不该"而不是"怎么做"
+- 用户需求让你觉得"这听起来不对"
+
+### 以下情况减少推理直接动手
+
+- 有标准答案（语法、API 用法、格式化）
+- 用户已给明确指令，只需执行
+- typo、命名、格式修复
+- 用户说了"快速"、"简单"、"先这样"
+
+### Subagent 隔离推理
+
+- 主会话保持浅推理 + 高执行密度
+- 需深度分析时，派给 subagent：`use a subagent to deeply analyze: {问题}`
+- Subagent 回报时只给 3-5 条结论，不贴推理过程
+- 这是把推理 token 从主会话上下文隔离出去的关键技巧

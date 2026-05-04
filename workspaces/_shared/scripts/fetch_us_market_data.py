@@ -1,10 +1,12 @@
 """
-US market data fetcher for ai-sector-strategy agent.
+US market data fetcher for ai-sector-strategy + investment-team agents.
 Uses yfinance (free, no API key) for US indices and stock quotes.
 Usage:
   python3 workspaces/_shared/scripts/fetch_us_market_data.py indices       # US tech indices
   python3 workspaces/_shared/scripts/fetch_us_market_data.py benchmark     # benchmark table
   python3 workspaces/_shared/scripts/fetch_us_market_data.py quote <SYM>   # single stock
+  python3 workspaces/_shared/scripts/fetch_us_market_data.py multi_quote <S1> <S2> ...  # batch quotes
+  python3 workspaces/_shared/scripts/fetch_us_market_data.py fundamental <SYM>  # PE/PS/PEG/market cap
   python3 workspaces/_shared/scripts/fetch_us_market_data.py watchlist     # AI sector watchlist
 """
 import json
@@ -161,6 +163,57 @@ def fetch_watchlist():
     return results
 
 
+def fetch_multi_quote(symbols):
+    """Fetch multiple US stock quotes in batch. Returns dict keyed by symbol."""
+    results = {}
+    for sym in symbols:
+        results[sym.upper()] = fetch_quote(sym)
+    return results
+
+
+def fetch_fundamental(symbol):
+    """Fetch fundamental data for a US stock from yfinance info dict.
+    Returns PE, PS, PEG, market cap, float shares, and sector.
+    """
+    try:
+        sym = symbol.upper()
+        t = yf.Ticker(sym)
+        info = t.info
+
+        # Market cap
+        market_cap = None
+        try:
+            market_cap = t.fast_info.market_cap
+        except Exception:
+            market_cap = info.get('marketCap')
+
+        return {
+            "代码": sym,
+            "名称": info.get('shortName') or info.get('longName', sym),
+            "行业": info.get('industry', ''),
+            "板块": info.get('sector', ''),
+            "市值": market_cap,
+            "流通市值": info.get('floatShares'),
+            "PE_TTM": info.get('trailingPE'),
+            "PE_Forward": info.get('forwardPE'),
+            "PS_TTM": info.get('priceToSalesTrailing12Months'),
+            "PEG": info.get('pegRatio'),
+            "PB": info.get('priceToBook'),
+            "营收增长率": info.get('revenueGrowth'),
+            "毛利率": info.get('grossMargins'),
+            "净利率": info.get('profitMargins'),
+            "资产负债率": info.get('debtToEquity'),
+            "经营现金流": info.get('operatingCashflow'),
+            "自由现金流": info.get('freeCashflow'),
+            "Beta": info.get('beta'),
+            "52周最高": info.get('fiftyTwoWeekHigh'),
+            "52周最低": info.get('fiftyTwoWeekLow'),
+            "来源": "yfinance",
+        }
+    except Exception as e:
+        return {"代码": symbol.upper(), "错误": str(e)[:120], "来源": "yfinance"}
+
+
 def print_indices():
     data = fetch_indices()
     print(f"{'指数':<10} {'当前':>10} {'涨跌幅':>10}")
@@ -212,5 +265,11 @@ if __name__ == "__main__":
     elif sys.argv[1] == "quote" and len(sys.argv) >= 3:
         result = fetch_quote(sys.argv[2])
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "multi_quote" and len(sys.argv) >= 3:
+        result = fetch_multi_quote(sys.argv[2:])
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "fundamental" and len(sys.argv) >= 3:
+        result = fetch_fundamental(sys.argv[2])
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print("Usage: fetch_us_market_data.py [indices|benchmark|indices_json|watchlist|watchlist_json|quote <SYMBOL>]")
+        print("Usage: fetch_us_market_data.py [indices|benchmark|indices_json|watchlist|watchlist_json|quote <SYMBOL>|multi_quote <S1> <S2> ...|fundamental <SYMBOL>]")

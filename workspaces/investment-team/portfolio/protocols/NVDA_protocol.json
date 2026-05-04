@@ -1,0 +1,24 @@
+{
+  "ticker": "NVDA",
+  "market": "US",
+  "target_allocation_pct": 15,
+  "themes": [
+    "AI芯片",
+    "数据中心",
+    "GPU"
+  ],
+  "entry": {
+    "method": "左侧网格",
+    "base_price": 120
+  },
+  "stop_loss": {
+    "hard_stop": "-15%"
+  },
+  "take_profit": {
+    "trailing_stop": "单周涨20%后回撤8%"
+  },
+  "kill_switch": {
+    "condition": "CSP削减Capex"
+  },
+  "updated_at": "2026-05-03T23:54:45.333253"
+}
